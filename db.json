@@ -1,0 +1,143 @@
+{
+  "startups": [
+    {
+      "votes": 0,
+      "status": "validated",
+      "image": "",
+      "website": "",
+      "name": "yeah buddy",
+      "sector": "FinTech",
+      "city": "Deroua",
+      "description": "yeahhhhhh",
+      "id": 1
+    }
+  ],
+  "events": [],
+  "users": [
+    {
+      "id": 1,
+      "name": "Ahmed Benali",
+      "role": "Admin",
+      "isAdmin": true,
+      "status": "active",
+      "avatar": "https://randomuser.me/api/portraits/men/75.jpg",
+      "email": "admin@moroccohub.com",
+      "password": "admin"
+    },
+    {
+      "id": 2,
+      "name": "YASSINE KHANBOUB",
+      "email": "yassinekhanboub2@gmail.com",
+      "password": "asasas",
+      "role": "Startup",
+      "isAdmin": false,
+      "status": "active",
+      "avatar": ""
+    },
+    {
+      "id": 3,
+      "name": "YASSINE KHANBOUB",
+      "email": "ykap245@gmail.com",
+      "password": "yasse123",
+      "role": "Visiteur",
+      "isAdmin": false,
+      "status": "active",
+      "avatar": ""
+    }
+  ],
+  "forumMessages": [
+    {
+      "name": "YASSINE KHANBOUB",
+      "avatar": "",
+      "authorId": 2,
+      "time": "10/16/2025, 8:52:01 PM",
+      "message": "nta hmar",
+      "likes": 0,
+      "id": 1
+    }
+  ],
+  "categories": [
+    {
+      "id": 1,
+      "name": "Technology",
+      "description": "Startups tech & IA"
+    },
+    {
+      "id": 2,
+      "name": "FinTech",
+      "description": "Paiements, lending, néobanques"
+    },
+    {
+      "id": 3,
+      "name": "E-commerce",
+      "description": "Marketplaces et retail"
+    },
+    {
+      "id": 4,
+      "name": "HealthTech",
+      "description": "Santé numérique"
+    },
+    {
+      "id": 5,
+      "name": "AgriTech",
+      "description": "Innovation agricole"
+    }
+  ],
+  "dashboardStats": {
+    "totalStartups": 248,
+    "totalEvents": 42,
+    "totalParticipants": 1847
+  },
+  "sectorDistribution": [
+    {
+      "label": "Technology",
+      "value": 35.2
+    },
+    {
+      "label": "E-commerce",
+      "value": 22.8
+    },
+    {
+      "label": "FinTech",
+      "value": 18.5
+    },
+    {
+      "label": "HealthTech",
+      "value": 12.3
+    },
+    {
+      "label": "AgriTech",
+      "value": 7.1
+    },
+    {
+      "label": "Other",
+      "value": 4.1
+    }
+  ],
+  "activity": [
+    {
+      "icon": "➕",
+      "color": "text-blue-600",
+      "label": "New startup registered",
+      "description": "TechVision joined the platform",
+      "time": "2 hours ago"
+    }
+  ],
+  "forumCategories": [
+    {
+      "id": 1,
+      "name": "General Discussion",
+      "count": 42,
+      "active": true
+    }
+  ],
+  "forumMembers": [
+    {
+      "id": 1,
+      "name": "Fatima El-Mansouri",
+      "status": "Online now",
+      "avatar": "https://randomuser.me/api/portraits/women/50.jpg",
+      "dot": "bg-green-400"
+    }
+  ]
+}

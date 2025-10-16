@@ -1,0 +1,29 @@
+import { useState } from 'react'
+
+const SearchBar = ({ onSearch, placeholder = "Rechercher..." }) => {
+  const [searchTerm, setSearchTerm] = useState('')
+
+  const handleSubmit = (e) => {
+    e.preventDefault()
+    onSearch(searchTerm)
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="relative">
+      <input
+        type="text"
+        value={searchTerm}
+        onChange={(e) => setSearchTerm(e.target.value)}
+        placeholder={placeholder}
+        className="w-full pl-12 pr-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-morocco-500 focus:border-transparent bg-white shadow-lg"
+      />
+      <div className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400">
+        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="m21 21-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+        </svg>
+      </div>
+    </form>
+  )
+}
+
+export default SearchBar
