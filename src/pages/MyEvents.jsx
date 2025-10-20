@@ -89,8 +89,17 @@ export default function MyEvents() {
           {myEvents.map((ev) => {
             const isJoined = (ev.participants || []).includes(user.id);
             return (
-              <div key={ev.id} className="bg-white rounded-xl shadow p-5">
-                <div className="flex items-start justify-between mb-3">
+              <div key={ev.id} className="bg-white rounded-xl shadow p-5 flex flex-col gap-4">
+                {/* Image de l'événement */}
+                <div className="w-full h-40 flex items-center justify-center bg-gradient-to-br from-blue-50 to-purple-50 rounded-lg overflow-hidden">
+                  <img
+                    src={ev.image || "/api/placeholder/400/200"}
+                    alt={ev.title || 'Événement'}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+
+                <div className="flex items-start justify-between">
                   <div>
                     <div className="text-lg font-bold text-gray-900">{ev.title}</div>
                     <div className="text-sm text-gray-500">{ev.type}</div>
@@ -99,28 +108,29 @@ export default function MyEvents() {
                     {ev.city || ev.location || "—"}
                   </span>
                 </div>
-                <div className="text-sm text-gray-600 mb-2">📅 {ev.date}</div>
-                <p className="text-gray-700 text-sm mb-4 line-clamp-3">{ev.description}</p>
+                
+                <div className="text-sm text-gray-600">📅 {ev.date}</div>
+                <p className="text-gray-700 text-sm line-clamp-3">{ev.description}</p>
 
-                <div className="flex gap-2">
+                <div className="flex gap-2 mt-auto">
                   {isJoined ? (
                     <button
                       onClick={() => handleLeave(ev.id)}
-                      className="px-4 py-2 rounded bg-red-500 hover:bg-red-600 text-white text-sm"
+                      className="px-4 py-2 rounded bg-red-500 hover:bg-red-600 text-white text-sm font-medium"
                     >
                       Se désinscrire
                     </button>
                   ) : (
                     <button
                       onClick={() => handleJoin(ev.id)}
-                      className="px-4 py-2 rounded bg-blue-hero hover:bg-blue-600 text-white text-sm"
+                      className="px-4 py-2 rounded bg-blue-hero hover:bg-blue-600 text-white text-sm font-medium"
                     >
                       S'inscrire
                     </button>
                   )}
                   <button
                     onClick={() => navigate("/events")}
-                    className="px-4 py-2 rounded border text-sm"
+                    className="px-4 py-2 rounded border text-sm hover:bg-gray-50"
                   >
                     Détails
                   </button>

@@ -2,10 +2,14 @@ import { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { fetchStartups, addStartup } from "../store/slices/startupSlice";
-import { fetchEvents, addParticipant } from "../store/slices/eventSlice";
+import { fetchEvents } from "../store/slices/eventSlice";
 import Header from "../components/layout/Header";
 import Footer from "../components/layout/Footer";
+import EventCard from "../components/common/EventCard";
 import { toast } from "react-toastify";
+
+const CLOUD_NAME = "dtaou7xhz";
+const UPLOAD_PRESET = "brief05";
 
 export default function Home() {
   const dispatch = useDispatch();
@@ -18,13 +22,14 @@ export default function Home() {
   const [showStartupModal, setShowStartupModal] = useState(false);
   const [guestPrompt, setGuestPrompt] = useState(false);
   const [sectorFilter, setSectorFilter] = useState("");
+  const [uploading, setUploading] = useState(false);
   const [newStartup, setNewStartup] = useState({
     name: "",
     description: "",
     sector: "",
     city: "",
     website: "",
-    logo: ""
+    image: ""
   });
 
   // Chargement initial
@@ -39,20 +44,39 @@ export default function Home() {
     if (typeof fn === "function") fn();
   };
 
-  // Handlers d’actions
+  // Upload Cloudinary
+  async function handleImageUpload(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    setUploading(true);
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("upload_preset", UPLOAD_PRESET);
+    try {
+      const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`, {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json();
+      if (data.secure_url) {
+        setNewStartup((prev) => ({ ...prev, image: data.secure_url }));
+        toast.success("Image ajoutée !");
+      } else {
+        toast.error("Erreur Cloudinary");
+      }
+    } catch {
+      toast.error("Erreur upload Cloudinary");
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  // Handlers d'actions
   const handleSectorClick = (sector) =>
     requireAuth(() => navigate(`/startups?sector=${encodeURIComponent(sector)}`));
 
   const onPublishClick = () =>
     requireAuth(() => setShowStartupModal(true));
-
-  const handleJoinEvent = (eventId) =>
-    requireAuth(() => {
-      dispatch(addParticipant({ eventId, userId: user.id }))
-        .unwrap()
-        .then(() => toast.success("Inscription confirmée"))
-        .catch(e => toast.error(e?.message || "Erreur d'inscription"));
-    });
 
   const goAllStartups = () =>
     requireAuth(() => navigate("/startups"));
@@ -68,10 +92,10 @@ export default function Home() {
           ...newStartup,
           userId: user?.id,
           createdAt: new Date().toISOString(),
-          votes: 0
+          likes: []
         })).unwrap();
         toast.success("Startup publiée");
-        setNewStartup({ name: "", description: "", sector: "", city: "", website: "", logo: "" });
+        setNewStartup({ name: "", description: "", sector: "", city: "", website: "", image: "" });
         setShowStartupModal(false);
       } catch (err) {
         toast.error(err?.message || "Erreur publication");
@@ -82,7 +106,11 @@ export default function Home() {
   // Données dérivées
   const startupOfMonth = useMemo(() => {
     if (!startups?.length) return null;
-    return startups.reduce((max, s) => (s.votes || 0) > (max.votes || 0) ? s : max, startups[0]);
+    return startups.reduce((max, s) => {
+      const sLikes = Array.isArray(s.likes) ? s.likes.length : 0;
+      const maxLikes = Array.isArray(max.likes) ? max.likes.length : 0;
+      return sLikes > maxLikes ? s : max;
+    }, startups[0]);
   }, [startups]);
 
   const upcomingEvents = useMemo(() => (events || []).slice(0, 3), [events]);
@@ -175,7 +203,7 @@ export default function Home() {
               <div className="flex flex-col md:flex-row items-center gap-8">
                 <div className="flex-shrink-0">
                   <img
-                    src={startupOfMonth.logo || "/default-logo.png"}
+                    src={startupOfMonth.image || startupOfMonth.logo || "/default-logo.png"}
                     alt={startupOfMonth.name}
                     className="w-32 h-32 object-contain rounded-2xl border-4 border-gray-100"
                   />
@@ -190,7 +218,7 @@ export default function Home() {
                       📍 {startupOfMonth.city}
                     </span>
                     <span className="bg-red-100 text-red-700 px-4 py-2 rounded-full text-sm">
-                      ❤️ {startupOfMonth.votes || 0} votes
+                      ❤️ {startupOfMonth.likes?.length || 0} likes
                     </span>
                   </div>
                   <p className="text-gray-600 mb-6">{startupOfMonth.description}</p>
@@ -207,7 +235,7 @@ export default function Home() {
             </div>
           )}
 
-          {/* Événements à venir */}
+          {/* Événements à venir - UTILISE EventCard */}
           <div className="mb-20">
             <div className="flex justify-between items-center mb-8">
               <h2 className="text-3xl font-bold text-gray-900">📅 Événements à venir</h2>
@@ -228,31 +256,7 @@ export default function Home() {
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 {upcomingEvents.map((event) => (
-                  <div key={event.id} className="bg-white rounded-2xl shadow-card p-6 hover:shadow-lg transition">
-                    <div className="flex justify-between items-start mb-4">
-                      <h3 className="text-lg font-bold text-gray-900">{event.title}</h3>
-                      <span className="bg-blue-100 text-blue-800 px-3 py-1 rounded-full text-xs font-semibold">
-                        {event.type}
-                      </span>
-                    </div>
-                    <p className="text-gray-600 mb-4 text-sm line-clamp-2">{event.description}</p>
-                    <div className="space-y-2 mb-6">
-                      <div className="flex items-center gap-2 text-sm text-gray-500">
-                        <span>📅</span>
-                        <span>{event.date}</span>
-                      </div>
-                      <div className="flex items-center gap-2 text-sm text-gray-500">
-                        <span>📍</span>
-                        <span>{event.city || event.location}</span>
-                      </div>
-                    </div>
-                    <button
-                      onClick={() => handleJoinEvent(event.id)}
-                      className="w-full bg-blue-hero text-white py-3 rounded-lg font-semibold hover:bg-blue-600 transition"
-                    >
-                      S'inscrire
-                    </button>
-                  </div>
+                  <EventCard key={event.id} event={event} />
                 ))}
               </div>
             )}
@@ -270,7 +274,7 @@ export default function Home() {
               </button>
             </div>
 
-            {/* Filtre local (visuel rapide) */}
+            {/* Filtre local */}
             <div className="mb-8">
               <select
                 value={sectorFilter}
@@ -299,7 +303,7 @@ export default function Home() {
                   <div key={startup.id} className="bg-gray-50 rounded-2xl p-6 hover:shadow-md transition border">
                     <div className="flex items-center gap-4 mb-4">
                       <img
-                        src={startup.logo || "/default-logo.png"}
+                        src={startup.image || startup.logo || "/default-logo.png"}
                         alt={startup.name}
                         className="w-12 h-12 object-contain rounded-lg border"
                       />
@@ -313,7 +317,7 @@ export default function Home() {
                     <p className="text-gray-600 text-sm mb-4 line-clamp-2">{startup.description}</p>
                     <div className="flex justify-between items-center">
                       <span className="text-gray-500 text-sm">📍 {startup.city}</span>
-                      <span className="text-red-500 font-semibold">❤️ {startup.votes || 0}</span>
+                      <span className="text-red-500 font-semibold">❤️ {startup.likes?.length || 0}</span>
                     </div>
                   </div>
                 ))}
@@ -373,6 +377,24 @@ export default function Home() {
                 onChange={(e) => setNewStartup({...newStartup, website: e.target.value})}
                 className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
+              
+              {/* Upload Cloudinary */}
+              <label className="font-medium text-sm">Logo ou image</label>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleImageUpload}
+                className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+              {uploading && <div className="text-xs text-blue-600">Upload en cours...</div>}
+              {newStartup.image && (
+                <img
+                  src={newStartup.image}
+                  alt="aperçu"
+                  className="w-20 h-20 object-cover rounded mt-2"
+                />
+              )}
+
               <div className="flex gap-4 pt-4">
                 <button
                   type="button"
@@ -393,7 +415,7 @@ export default function Home() {
         </div>
       )}
 
-      {/* Popup invité: Inscription requise */}
+      {/* Popup invité */}
       {guestPrompt && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
           <div className="bg-white rounded-2xl p-6 w-full max-w-sm">

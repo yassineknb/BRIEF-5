@@ -3,16 +3,48 @@
     {
       "votes": 0,
       "status": "validated",
-      "image": "",
+      "image": "https://res.cloudinary.com/dtaou7xhz/image/upload/v1760918792/qsxbiuxwy9v0vwqiweao.jpg",
       "website": "",
-      "name": "yeah buddy",
-      "sector": "FinTech",
+      "name": "YASSINE KHANBOUB",
+      "sector": "Technology",
       "city": "Deroua",
-      "description": "yeahhhhhh",
-      "id": 1
+      "description": "btrbtbt",
+      "createdAt": "2025-10-19T23:00:00.000Z",
+      "id": 1,
+      "likes": []
+    },
+    {
+      "votes": 0,
+      "status": "validated",
+      "image": "https://res.cloudinary.com/dtaou7xhz/image/upload/v1760919135/pdwuoieeai3vzvjh55xj.jpg",
+      "website": "",
+      "likes": [
+        1
+      ],
+      "name": "carrs",
+      "sector": "FinTech",
+      "city": "casa",
+      "description": "good startup",
+      "createdAt": "2025-10-20T00:15:00.000Z",
+      "id": 2
     }
   ],
-  "events": [],
+  "events": [
+    {
+      "status": "validated",
+      "participants": [
+        1
+      ],
+      "title": "rrrrr",
+      "type": "Atelier",
+      "date": "2025-10-08",
+      "city": "Deroua",
+      "image": "https://res.cloudinary.com/dtaou7xhz/image/upload/v1760914894/vnaowu5gxz5e3h4lhbmw.jpg",
+      "description": "aézaaz",
+      "createdAt": "2025-10-19T22:00:00.000Z",
+      "id": 2
+    }
+  ],
   "users": [
     {
       "id": 1,
@@ -47,11 +79,11 @@
   ],
   "forumMessages": [
     {
-      "name": "YASSINE KHANBOUB",
-      "avatar": "",
-      "authorId": 2,
-      "time": "10/16/2025, 8:52:01 PM",
-      "message": "nta hmar",
+      "name": "Ahmed Benali",
+      "avatar": "https://randomuser.me/api/portraits/men/75.jpg",
+      "authorId": 1,
+      "time": "10/20/2025, 1:31:50 AM",
+      "message": "holaaa",
       "likes": 0,
       "id": 1
     }

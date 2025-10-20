@@ -13,6 +13,9 @@ import StartupCard from "../components/common/StartupCard";
 import { toast } from "react-toastify";
 import { useSearchParams } from "react-router-dom";
 
+const CLOUD_NAME = "dtaou7xhz";
+const UPLOAD_PRESET = "brief05";
+
 const Startups = () => {
   const dispatch = useDispatch();
   const { user } = useSelector(state => state.auth || {});
@@ -28,7 +31,8 @@ const Startups = () => {
   const [form, setForm] = useState({
     name: "", sector: "", city: "", description: "", website: "", image: ""
   });
-  const [actionLoadingId, setActionLoadingId] = useState(null); // pour désactiver actions ciblées
+  const [actionLoadingId, setActionLoadingId] = useState(null);
+  const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
     dispatch(fetchStartups())
@@ -47,9 +51,9 @@ const Startups = () => {
     return (startups || []).filter(s => s.sector === sectorParam);
   }, [startups, sectorParam]);
 
-  // Option: liste des secteurs connus (pour le select)
+  // Liste des secteurs connus
   const sectors = useMemo(
-    () => ["Technology", "FinTech", "E-commerce", "HealthTech", "AgriTech", "EdTech"],
+    () => ["Technology", "FinTech", "E-commerce", "HealthTech", "AgriTech", "EdTech", "Autre"],
     []
   );
 
@@ -76,6 +80,33 @@ const Startups = () => {
     setForm({ ...form, [e.target.name]: e.target.value });
   }
 
+  // UPLOAD CLOUDINARY
+  async function handleImageUpload(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    setUploading(true);
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("upload_preset", UPLOAD_PRESET);
+    try {
+      const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`, {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json();
+      if (data.secure_url) {
+        setForm((prev) => ({ ...prev, image: data.secure_url }));
+        toast.success("Image ajoutée !");
+      } else {
+        toast.error("Erreur Cloudinary");
+      }
+    } catch {
+      toast.error("Erreur upload Cloudinary");
+    } finally {
+      setUploading(false);
+    }
+  }
+
   async function handleValidate(startupId) {
     try {
       setActionLoadingId(startupId);
@@ -89,7 +120,7 @@ const Startups = () => {
   }
 
   async function handleDelete(startupId) {
-    if (!window.confirm("Voulez-vous vraiment supprimer cette startup ?")) return;
+    if (!window.confirm("Voulez-vous vraiment supprimer cette startup ?")) return;
     try {
       setActionLoadingId(startupId);
       await dispatch(deleteStartup(startupId)).unwrap();
@@ -119,7 +150,7 @@ const Startups = () => {
       setForm({ name: "", sector: "", city: "", description: "", website: "", image: "" });
       setEditingStartup(null);
     } catch (e) {
-      toast.error(e?.message || "Erreur d’enregistrement");
+      toast.error(e?.message || "Erreur d'enregistrement");
     } finally {
       setActionLoadingId(null);
     }
@@ -128,7 +159,7 @@ const Startups = () => {
   const canCreate = !(myStartup && !user?.isAdmin);
   const buttonLabel = myStartup && !user?.isAdmin ? "Vous avez déjà créé une startup" : "+ Ajouter une startup";
 
-  // Gérer le select secteur pour synchroniser l’URL
+  // Gérer le select secteur pour synchroniser l'URL
   const handleSectorSelect = (e) => {
     const val = e.target.value;
     if (val) setSearchParams({ sector: val }, { replace: false });
@@ -183,10 +214,41 @@ const Startups = () => {
               className="bg-white p-4 rounded shadow flex flex-col gap-2 w-full max-w-xl mb-6"
             >
               <input name="name" placeholder="Nom" value={form.name} onChange={handleChange} required className="p-2 border rounded" />
-              <input name="sector" placeholder="Secteur" value={form.sector} onChange={handleChange} required className="p-2 border rounded" />
+              
+              {/* Select secteur */}
+              <select
+                name="sector"
+                value={form.sector}
+                onChange={handleChange}
+                required
+                className="p-2 border rounded"
+              >
+                <option value="">Choisir un secteur</option>
+                {sectors.map(sec => (
+                  <option key={sec} value={sec}>{sec}</option>
+                ))}
+              </select>
+
               <input name="city" placeholder="Ville" value={form.city} onChange={handleChange} required className="p-2 border rounded" />
               <input name="website" placeholder="Site web" value={form.website} onChange={handleChange} className="p-2 border rounded" />
-              <input name="image" placeholder="Image (URL)" value={form.image} onChange={handleChange} className="p-2 border rounded" />
+
+              {/* Upload image Cloudinary */}
+              <label className="font-medium text-sm mt-2">Logo ou image</label>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleImageUpload}
+                className="p-2 border rounded"
+              />
+              {uploading && <div className="text-xs text-blue-600 mt-2">Upload...</div>}
+              {form.image && (
+                <img
+                  src={form.image}
+                  alt="aperçu"
+                  className="w-20 h-20 object-cover rounded mt-2"
+                />
+              )}
+
               <textarea name="description" placeholder="Description" value={form.description} onChange={handleChange} required className="p-2 border rounded" rows={4} />
               <div className="flex gap-2 mt-2">
                 <button

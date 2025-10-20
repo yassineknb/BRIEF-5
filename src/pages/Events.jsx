@@ -9,7 +9,11 @@ import {
 } from "../store/slices/eventSlice";
 import Header from "../components/layout/Header";
 import Footer from "../components/layout/Footer";
+import EventCard from "../components/common/EventCard";
 import { toast } from "react-toastify";
+
+const CLOUD_NAME = "dtaou7xhz";
+const UPLOAD_PRESET = "brief05";
 
 export default function Events() {
   const dispatch = useDispatch();
@@ -25,9 +29,15 @@ export default function Events() {
   const [showForm, setShowForm] = useState(false);
   const [editingEvent, setEditingEvent] = useState(null);
   const [form, setForm] = useState({
-    title: "", type: "", date: "", city: "", description: ""
+    title: "",
+    type: "",
+    date: "",
+    city: "",
+    image: "",
+    description: ""
   });
   const [actionLoadingId, setActionLoadingId] = useState(null);
+  const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
     dispatch(fetchEvents())
@@ -37,7 +47,7 @@ export default function Events() {
 
   function handleAddClick() {
     setEditingEvent(null);
-    setForm({ title: "", type: "", date: "", city: "", description: "" });
+    setForm({ title: "", type: "", date: "", city: "", image: "", description: "" });
     setShowForm(true);
   }
 
@@ -48,6 +58,7 @@ export default function Events() {
       type: event.type || "",
       date: event.date || "",
       city: event.city || "",
+      image: event.image || "",
       description: event.description || ""
     });
     setShowForm(true);
@@ -55,6 +66,33 @@ export default function Events() {
 
   function handleChange(e) {
     setForm({ ...form, [e.target.name]: e.target.value });
+  }
+
+  // Cloudinary : Upload image
+  async function handleImageUpload(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    setUploading(true);
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("upload_preset", UPLOAD_PRESET);
+    try {
+      const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`, {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json();
+      if (data.secure_url) {
+        setForm((prev) => ({ ...prev, image: data.secure_url }));
+        toast.success("Image ajoutée !");
+      } else {
+        toast.error("Erreur Cloudinary");
+      }
+    } catch {
+      toast.error("Erreur upload Cloudinary");
+    } finally {
+      setUploading(false);
+    }
   }
 
   async function handleValidate(eventId) {
@@ -70,7 +108,7 @@ export default function Events() {
   }
 
   async function handleDelete(eventId) {
-    if (!window.confirm("Voulez-vous vraiment supprimer cet événement ?")) return;
+    if (!window.confirm("Voulez-vous vraiment supprimer cet événement ?")) return;
     try {
       setActionLoadingId(eventId);
       await dispatch(deleteEvent(eventId)).unwrap();
@@ -102,10 +140,10 @@ export default function Events() {
         toast.success("Événement créé");
       }
       setShowForm(false);
-      setForm({ title: "", type: "", date: "", city: "", description: "" });
+      setForm({ title: "", type: "", date: "", city: "", image: "", description: "" });
       setEditingEvent(null);
     } catch (e) {
-      toast.error(e?.message || "Erreur d’enregistrement");
+      toast.error(e?.message || "Erreur d'enregistrement");
     } finally {
       setActionLoadingId(null);
     }
@@ -132,9 +170,53 @@ export default function Events() {
             {showForm && (
               <form onSubmit={handleSubmit} className="bg-white p-4 rounded shadow flex flex-col gap-2 w-full max-w-xl">
                 <input name="title" placeholder="Titre" value={form.title} onChange={handleChange} required className="p-2 border rounded" />
-                <input name="type" placeholder="Type" value={form.type} onChange={handleChange} required className="p-2 border rounded" />
-                <input name="date" placeholder="Date" value={form.date} onChange={handleChange} required className="p-2 border rounded" />
+
+                {/* Sélecteur de type */}
+                <select
+                  name="type"
+                  value={form.type}
+                  onChange={handleChange}
+                  required
+                  className="p-2 border rounded"
+                >
+                  <option value="">Choisir le type d'événement</option>
+                  <option value="Conférence">Conférence</option>
+                  <option value="Meetup">Meetup</option>
+                  <option value="Webinaire">Webinaire</option>
+                  <option value="Atelier">Atelier</option>
+                  <option value="Hackathon">Hackathon</option>
+                  <option value="Salon">Salon</option>
+                  <option value="Autre">Autre</option>
+                </select>
+
+                <input
+                  name="date"
+                  type="date"
+                  value={form.date}
+                  onChange={handleChange}
+                  required
+                  className="p-2 border rounded"
+                />
+
                 <input name="city" placeholder="Ville" value={form.city} onChange={handleChange} required className="p-2 border rounded" />
+
+                {/* Upload image Cloudinary */}
+                <label className="font-medium text-sm mt-2">Image (facultatif)</label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleImageUpload}
+                  className="p-2 border rounded"
+                />
+                {uploading && <div className="text-xs text-blue-600 mt-2">Upload...</div>}
+                {form.image && (
+                  <img
+                    src={form.image}
+                    alt="aperçu"
+                    className="w-24 h-24 object-cover rounded mt-2"
+                  />
+                )}
+
                 <textarea name="description" placeholder="Description" value={form.description} onChange={handleChange} required className="p-2 border rounded" rows={4} />
                 <div className="flex gap-2 mt-2">
                   <button
@@ -164,14 +246,11 @@ export default function Events() {
               const canValidate = user?.isAdmin && event.status !== "validated";
 
               return (
-                <div key={event.id} className="relative bg-white rounded-xl shadow-card p-4 mb-4 group">
-                  <div className="font-bold">{event.title}</div>
-                  <div className="text-gray-600">{event.type}</div>
-                  <div className="text-gray-400">{event.date} | {event.city}</div>
-                  <div className="text-gray-500">{event.description}</div>
+                <div key={event.id} className="relative group">
+                  <EventCard event={event} />
 
                   {canEditDelete && (
-                    <div className="absolute top-2 right-2 flex gap-2 opacity-90 group-hover:opacity-100">
+                    <div className="absolute top-2 right-2 flex gap-2 opacity-90 group-hover:opacity-100 z-10">
                       <button
                         className="bg-yellow-400 px-2 py-1 rounded text-xs disabled:opacity-60"
                         onClick={() => handleEdit(event)}
@@ -191,7 +270,7 @@ export default function Events() {
 
                   {canValidate && (
                     <button
-                      className="absolute bottom-2 right-2 bg-green-600 text-white px-2 py-1 rounded text-xs disabled:opacity-60"
+                      className="absolute bottom-2 right-2 bg-green-600 text-white px-2 py-1 rounded text-xs disabled:opacity-60 z-10"
                       onClick={() => handleValidate(event.id)}
                       disabled={disabled}
                     >
