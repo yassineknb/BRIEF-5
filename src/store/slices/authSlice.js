@@ -1,235 +1,252 @@
-import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
+import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 
-// Helpers localStorage
-const saveUser = (u) => localStorage.setItem('user', JSON.stringify(u));
+// Config
+const BASE_URL = "http://localhost:3001";
+
+// localStorage helpers
+const saveUser = (u) => localStorage.setItem("user", JSON.stringify(u));
 const loadUser = () => {
-  try { return JSON.parse(localStorage.getItem('user')) || null; }
-  catch { return null; }
+  try {
+    return JSON.parse(localStorage.getItem("user")) || null;
+  } catch {
+    return null;
+  }
+};
+const normalizeUser = (u) =>
+  u ? { ...u, isAdmin: Boolean(u.isAdmin ?? u.role === "Admin") } : null;
+
+// Minimal fetch helpers
+const j = (res) => {
+  if (!res.ok) throw new Error("Erreur réseau");
+  return res.json();
+};
+const get = (p) => fetch(`${BASE_URL}${p}`).then(j);
+const post = (p, body) =>
+  fetch(`${BASE_URL}${p}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  }).then(j);
+const patch = (p, body) =>
+  fetch(`${BASE_URL}${p}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  }).then(j);
+const del = (p) =>
+  fetch(`${BASE_URL}${p}`, { method: "DELETE" }).then((res) => {
+    if (!res.ok) throw new Error("Erreur réseau");
+    return true;
+  });
+
+// Admin guard
+const ensureAdmin = (getState) => {
+  const current = getState().auth?.user;
+  if (!current?.isAdmin) throw new Error("Action réservée aux administrateurs");
 };
 
-// Auth: login
- const loginUser = createAsyncThunk(
-  'auth/login',
+// Thunks
+export const loginUser = createAsyncThunk(
+  "auth/login",
   async ({ email, password }) => {
-    const res = await fetch(
-      `http://localhost:3001/users?email=${encodeURIComponent(email)}&password=${encodeURIComponent(password)}`
+    const users = await get(
+      `/users?email=${encodeURIComponent(email)}&password=${encodeURIComponent(
+        password
+      )}`
     );
-    const users = await res.json();
-    if (!Array.isArray(users) || users.length === 0) {
-      throw new Error('Email ou mot de passe incorrect');
-    }
-    const u = users[0];
-    const userNorm = { ...u, isAdmin: u.isAdmin ?? (u.role === 'Admin') };
-    saveUser(userNorm);
-    return userNorm;
+    if (!Array.isArray(users) || users.length === 0)
+      throw new Error("Email ou mot de passe incorrect");
+    const u = normalizeUser(users[0]);
+    saveUser(u);
+    return u;
   }
 );
 
-// Auth: register
-const registerUser = createAsyncThunk(
-  'auth/register',
+export const registerUser = createAsyncThunk(
+  "auth/register",
   async (userData) => {
-    const resCheck = await fetch('http://localhost:3001/users?email=' + encodeURIComponent(userData.email));
-    const check = await resCheck.json();
-    if (Array.isArray(check) && check.length > 0) {
-      throw new Error('Un utilisateur avec cet email existe déjà');
-    }
+    const found = await get(
+      `/users?email=${encodeURIComponent(userData.email)}`
+    );
+    if (Array.isArray(found) && found.length > 0)
+      throw new Error("Un utilisateur avec cet email existe déjà");
     const payload = {
-      role: userData.role || 'Visiteur',
-      status: 'active',
+      role: userData.role || "Visiteur",
+      status: "active",
       isAdmin: false,
-      avatar: '',
-      ...userData
+      avatar: "",
+      ...userData,
     };
-    const res = await fetch('http://localhost:3001/users', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-    const newUser = await res.json();
-    const userNorm = { ...newUser, isAdmin: newUser.isAdmin ?? (newUser.role === 'Admin') };
-    saveUser(userNorm);
-    return userNorm;
+    const created = normalizeUser(await post("/users", payload));
+    saveUser(created);
+    return created;
   }
 );
 
-// ADMIN: fetch all users
- const fetchUsers = createAsyncThunk(
-  'auth/fetchUsers',
-  async () => {
-    const res = await fetch('http://localhost:3001/users');
-    const list = await res.json();
-    return list.map(u => ({ ...u, isAdmin: u.isAdmin ?? (u.role === 'Admin') }));
-  }
-);
+export const fetchUsers = createAsyncThunk("auth/fetchUsers", async () => {
+  const list = await get("/users");
+  return list.map(normalizeUser);
+});
 
-// ADMIN: fetch users only if list empty (évite recharges)
- const fetchUsersIfNeeded = createAsyncThunk(
-  'auth/fetchUsersIfNeeded',
+export const fetchUsersIfNeeded = createAsyncThunk(
+  "auth/fetchUsersIfNeeded",
   async (_, { getState, dispatch }) => {
-    const hasUsers = (getState().auth?.users || []).length > 0;
-    if (!hasUsers) {
+    if ((getState().auth?.users || []).length === 0)
       await dispatch(fetchUsers());
-    }
     return true;
   }
 );
 
-// ADMIN: update role
- const updateUserRole = createAsyncThunk(
-  'auth/updateUserRole',
+export const updateUserRole = createAsyncThunk(
+  "auth/updateUserRole",
   async ({ id, role }, { getState }) => {
-    const current = getState().auth.user;
-    if (!current?.isAdmin) throw new Error('Action réservée aux administrateurs');
-    const res = await fetch(`http://localhost:3001/users/${id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ role, isAdmin: role === 'Admin' })
+    ensureAdmin(getState);
+    const updated = await patch(`/users/${id}`, {
+      role,
+      isAdmin: role === "Admin",
     });
-    const updated = await res.json();
-    return { ...updated, isAdmin: updated.isAdmin ?? (updated.role === 'Admin') };
+    return normalizeUser(updated);
   }
 );
 
-// ADMIN: delete user
- const deleteUser = createAsyncThunk(
-  'auth/deleteUser',
+export const deleteUser = createAsyncThunk(
+  "auth/deleteUser",
   async (id, { getState }) => {
-    const current = getState().auth.user;
-    if (!current?.isAdmin) throw new Error('Action réservée aux administrateurs');
-    await fetch(`http://localhost:3001/users/${id}`, { method: 'DELETE' });
+    ensureAdmin(getState);
+    await del(`/users/${id}`);
     return id;
   }
 );
 
-// ADMIN: validate user (status -> validated)
- const validateUser = createAsyncThunk(
-  'auth/validateUser',
+export const validateUser = createAsyncThunk(
+  "auth/validateUser",
   async (id, { getState }) => {
-    const current = getState().auth.user;
-    if (!current?.isAdmin) throw new Error('Action réservée aux administrateurs');
-    const res = await fetch(`http://localhost:3001/users/${id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status: 'validated' })
-    });
-    const updated = await res.json();
-    return { ...updated, isAdmin: updated.isAdmin ?? (updated.role === 'Admin') };
+    ensureAdmin(getState);
+    const updated = await patch(`/users/${id}`, { status: "validated" });
+    return normalizeUser(updated);
   }
 );
 
-// ADMIN: disable user (status -> disabled)
-const disableUser = createAsyncThunk(
-  'auth/disableUser',
+export const disableUser = createAsyncThunk(
+  "auth/disableUser",
   async (id, { getState }) => {
-    const current = getState().auth.user;
-    if (!current?.isAdmin) throw new Error('Action réservée aux administrateurs');
-    const res = await fetch(`http://localhost:3001/users/${id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status: 'disabled' })
-    });
-    const updated = await res.json();
-    return { ...updated, isAdmin: updated.isAdmin ?? (updated.role === 'Admin') };
+    ensureAdmin(getState);
+    const updated = await patch(`/users/${id}`, { status: "disabled" });
+    return normalizeUser(updated);
   }
 );
+
+// Slice
+const cached = loadUser();
 
 const authSlice = createSlice({
-  name: 'auth',
+  name: "auth",
   initialState: {
-    user: loadUser(),
-    isAuthenticated: !!loadUser(),
+    user: cached,
+    isAuthenticated: !!cached,
     users: [],
     loading: false,
-    error: null
+    error: null,
   },
   reducers: {
-    setUser: (state, action) => {
-      const u = action.payload;
-      const norm = u ? { ...u, isAdmin: u.isAdmin ?? (u.role === 'Admin') } : null;
-      state.user = norm;
-      state.isAuthenticated = !!norm;
-      if (norm) saveUser(norm);
+    setUser: (state, { payload }) => {
+      const u = normalizeUser(payload);
+      state.user = u;
+      state.isAuthenticated = !!u;
+      state.error = null;
+      if (u) saveUser(u);
     },
     logout: (state) => {
       state.user = null;
       state.isAuthenticated = false;
       state.error = null;
-      localStorage.removeItem('user');
+      localStorage.removeItem("user");
     },
     clearError: (state) => {
       state.error = null;
-    }
+    },
   },
-  extraReducers: (builder) => {
-    builder
+  extraReducers: (b) => {
+    const onUserUpdate = (state, { payload }) => {
+      const idx = state.users.findIndex((u) => u.id === payload.id);
+      if (idx !== -1) state.users[idx] = payload;
+      if (state.user?.id === payload.id) {
+        state.user = payload;
+        saveUser(payload);
+      }
+    };
+
+    b
       // login
-      .addCase(loginUser.pending, (state) => { state.loading = true; state.error = null; })
-      .addCase(loginUser.fulfilled, (state, action) => {
-        state.user = action.payload; state.isAuthenticated = true; state.loading = false; state.error = null;
+      .addCase(loginUser.pending, (s) => {
+        s.loading = true;
+        s.error = null;
       })
-      .addCase(loginUser.rejected, (state, action) => { state.loading = false; state.error = action.error.message; })
+      .addCase(loginUser.fulfilled, (s, a) => {
+        s.loading = false;
+        s.user = a.payload;
+        s.isAuthenticated = true;
+      })
+      .addCase(loginUser.rejected, (s, a) => {
+        s.loading = false;
+        s.error = a.error.message;
+      })
       // register
-      .addCase(registerUser.pending, (state) => { state.loading = true; state.error = null; })
-      .addCase(registerUser.fulfilled, (state, action) => {
-        state.user = action.payload; state.isAuthenticated = true; state.loading = false; state.error = null;
+      .addCase(registerUser.pending, (s) => {
+        s.loading = true;
+        s.error = null;
       })
-      .addCase(registerUser.rejected, (state, action) => { state.loading = false; state.error = action.error.message; })
+      .addCase(registerUser.fulfilled, (s, a) => {
+        s.loading = false;
+        s.user = a.payload;
+        s.isAuthenticated = true;
+      })
+      .addCase(registerUser.rejected, (s, a) => {
+        s.loading = false;
+        s.error = a.error.message;
+      })
       // fetch users
-      .addCase(fetchUsers.pending, (state) => { state.loading = true; })
-      .addCase(fetchUsers.fulfilled, (state, action) => {
-        state.loading = false; state.users = action.payload;
+      .addCase(fetchUsers.pending, (s) => {
+        s.loading = true;
+        s.error = null;
       })
-      .addCase(fetchUsers.rejected, (state, action) => { state.loading = false; state.error = action.error.message; })
-      .addCase(fetchUsersIfNeeded.fulfilled, () => { /* no-op */ })
-      // update role
-      .addCase(updateUserRole.fulfilled, (state, action) => {
-        const idx = state.users.findIndex(u => u.id === action.payload.id);
-        if (idx !== -1) state.users[idx] = action.payload;
-        if (state.user?.id === action.payload.id) {
-          state.user = action.payload; saveUser(action.payload);
-        }
+      .addCase(fetchUsers.fulfilled, (s, a) => {
+        s.loading = false;
+        s.users = a.payload;
       })
-      .addCase(updateUserRole.rejected, (state, action) => { state.error = action.error.message; })
-      // validate
-      .addCase(validateUser.fulfilled, (state, action) => {
-        const idx = state.users.findIndex(u => u.id === action.payload.id);
-        if (idx !== -1) state.users[idx] = action.payload;
-        if (state.user?.id === action.payload.id) {
-          state.user = action.payload; saveUser(action.payload);
-        }
+      .addCase(fetchUsers.rejected, (s, a) => {
+        s.loading = false;
+        s.error = a.error.message;
       })
-      .addCase(validateUser.rejected, (state, action) => { state.error = action.error.message; })
-      // disable
-      .addCase(disableUser.fulfilled, (state, action) => {
-        const idx = state.users.findIndex(u => u.id === action.payload.id);
-        if (idx !== -1) state.users[idx] = action.payload;
-        if (state.user?.id === action.payload.id) {
-          state.user = action.payload; saveUser(action.payload);
-        }
+      .addCase(fetchUsersIfNeeded.fulfilled, () => {})
+      // role / validate / disable
+      .addCase(updateUserRole.fulfilled, onUserUpdate)
+      .addCase(updateUserRole.rejected, (s, a) => {
+        s.error = a.error.message;
       })
-      .addCase(disableUser.rejected, (state, action) => { state.error = action.error.message; })
+      .addCase(validateUser.fulfilled, onUserUpdate)
+      .addCase(validateUser.rejected, (s, a) => {
+        s.error = a.error.message;
+      })
+      .addCase(disableUser.fulfilled, onUserUpdate)
+      .addCase(disableUser.rejected, (s, a) => {
+        s.error = a.error.message;
+      })
       // delete
-      .addCase(deleteUser.fulfilled, (state, action) => {
-        const deletedId = action.payload;
-        state.users = state.users.filter(u => u.id !== deletedId);
-        if (state.user?.id === deletedId) {
-          state.user = null; state.isAuthenticated = false; localStorage.removeItem('user');
+      .addCase(deleteUser.fulfilled, (s, a) => {
+        const id = a.payload;
+        s.users = s.users.filter((u) => u.id !== id);
+        if (s.user?.id === id) {
+          s.user = null;
+          s.isAuthenticated = false;
+          localStorage.removeItem("user");
         }
       })
-      .addCase(deleteUser.rejected, (state, action) => { state.error = action.error.message; });
-  }
+      .addCase(deleteUser.rejected, (s, a) => {
+        s.error = a.error.message;
+      });
+  },
 });
 
 export const { setUser, logout, clearError } = authSlice.actions;
 export default authSlice.reducer;
-export {
-  loginUser,
-  registerUser,
-  fetchUsers,
-  fetchUsersIfNeeded,
-  updateUserRole,
-  deleteUser,
-  validateUser,
-  disableUser
-};

@@ -11,14 +11,26 @@ import { toast } from "react-toastify";
 const CLOUD_NAME = "dtaou7xhz";
 const UPLOAD_PRESET = "brief05";
 
+const SECTORS = [
+  { key: "FinTech", emoji: "💳", title: "FinTech", desc: "Services financiers innovants", gradient: "from-blue-400 to-blue-600" },
+  { key: "HealthTech", emoji: "🏥", title: "HealthTech", desc: "Santé et bien-être", gradient: "from-green-400 to-green-600" },
+  { key: "E-commerce", emoji: "🛒", title: "E-commerce", desc: "Commerce en ligne", gradient: "from-purple-400 to-purple-600" },
+  { key: "AgriTech", emoji: "🌱", title: "AgriTech", desc: "Agriculture intelligente", gradient: "from-yellow-400 to-orange-500" },
+  { key: "EdTech", emoji: "📚", title: "EdTech", desc: "Éducation numérique", gradient: "from-red-400 to-pink-600" },
+];
+
+const SECTOR_OPTIONS = ["Technology", "FinTech", "E-commerce", "HealthTech", "AgriTech", "EdTech"];
+
 export default function Home() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const { items: startups = [], loading: startupsLoading } = useSelector((state) => state.startups || { items: [], loading: false });
-  const { items: events = [], loading: eventsLoading } = useSelector((state) => state.events || { items: [], loading: false });
-  const { user } = useSelector((state) => state.auth || {});
 
-  // États UI
+  const startups = useSelector((s) => s.startups?.items || []);
+  const startupsLoading = useSelector((s) => s.startups?.loading);
+  const events = useSelector((s) => s.events?.items || []);
+  const eventsLoading = useSelector((s) => s.events?.loading);
+  const user = useSelector((s) => s.auth?.user);
+
   const [showStartupModal, setShowStartupModal] = useState(false);
   const [guestPrompt, setGuestPrompt] = useState(false);
   const [sectorFilter, setSectorFilter] = useState("");
@@ -29,29 +41,34 @@ export default function Home() {
     sector: "",
     city: "",
     website: "",
-    image: ""
+    image: "",
   });
 
-  // Chargement initial
   useEffect(() => {
-    dispatch(fetchStartups()).unwrap().catch(() => {});
-    dispatch(fetchEvents()).unwrap().catch(() => {});
+    dispatch(fetchStartups());
+    dispatch(fetchEvents());
   }, [dispatch]);
 
-  // Helper: exige authentification (popup si invité)
   const requireAuth = (fn) => {
-    if (!user) { setGuestPrompt(true); return; }
+    if (!user) {
+      setGuestPrompt(true);
+      return;
+    }
     if (typeof fn === "function") fn();
   };
 
-  // Upload Cloudinary
+  const onField = (field) => (e) =>
+    setNewStartup((prev) => ({ ...prev, [field]: e.target.value }));
+
   async function handleImageUpload(e) {
-    const file = e.target.files[0];
+    const file = e.target.files?.[0];
     if (!file) return;
     setUploading(true);
+
     const formData = new FormData();
     formData.append("file", file);
     formData.append("upload_preset", UPLOAD_PRESET);
+
     try {
       const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`, {
         method: "POST",
@@ -71,29 +88,18 @@ export default function Home() {
     }
   }
 
-  // Handlers d'actions
-  const handleSectorClick = (sector) =>
-    requireAuth(() => navigate(`/startups?sector=${encodeURIComponent(sector)}`));
-
-  const onPublishClick = () =>
-    requireAuth(() => setShowStartupModal(true));
-
-  const goAllStartups = () =>
-    requireAuth(() => navigate("/startups"));
-
-  const goAllEvents = () =>
-    requireAuth(() => navigate("/events"));
-
   const handleStartupSubmit = (e) => {
     e.preventDefault();
     requireAuth(async () => {
       try {
-        await dispatch(addStartup({
-          ...newStartup,
-          userId: user?.id,
-          createdAt: new Date().toISOString(),
-          likes: []
-        })).unwrap();
+        await dispatch(
+          addStartup({
+            ...newStartup,
+            userId: user?.id,
+            createdAt: new Date().toISOString(),
+            likes: [],
+          })
+        ).unwrap();
         toast.success("Startup publiée");
         setNewStartup({ name: "", description: "", sector: "", city: "", website: "", image: "" });
         setShowStartupModal(false);
@@ -103,9 +109,11 @@ export default function Home() {
     });
   };
 
-  // Données dérivées
+  const go = (path) => requireAuth(() => navigate(path));
+  const handleSectorClick = (sector) => requireAuth(() => navigate(`/startups?sector=${encodeURIComponent(sector)}`));
+
   const startupOfMonth = useMemo(() => {
-    if (!startups?.length) return null;
+    if (!startups.length) return null;
     return startups.reduce((max, s) => {
       const sLikes = Array.isArray(s.likes) ? s.likes.length : 0;
       const maxLikes = Array.isArray(max.likes) ? max.likes.length : 0;
@@ -113,12 +121,11 @@ export default function Home() {
     }, startups[0]);
   }, [startups]);
 
-  const upcomingEvents = useMemo(() => (events || []).slice(0, 3), [events]);
+  const upcomingEvents = useMemo(() => events.slice(0, 3), [events]);
 
   const filteredStartups = useMemo(() => {
-    const arr = startups || [];
-    const filtered = sectorFilter ? arr.filter(s => s.sector === sectorFilter) : arr;
-    return filtered.slice(0, 4);
+    const list = sectorFilter ? startups.filter((s) => s.sector === sectorFilter) : startups;
+    return list.slice(0, 4);
   }, [startups, sectorFilter]);
 
   return (
@@ -134,11 +141,9 @@ export default function Home() {
               <br />
               <span className="text-blue-hero">Marocain</span>
             </h1>
-            <p className="text-xl text-gray-700 mb-8">
-              Découvrez les startups qui révolutionnent le Maroc
-            </p>
+            <p className="text-xl text-gray-700 mb-8">Découvrez les startups qui révolutionnent le Maroc</p>
             <button
-              onClick={onPublishClick}
+              onClick={() => requireAuth(() => setShowStartupModal(true))}
               className="bg-blue-hero text-white px-8 py-4 rounded-lg font-semibold text-lg hover:bg-blue-600 transition shadow-lg"
             >
               Publier ma startup
@@ -149,50 +154,17 @@ export default function Home() {
           <div className="mb-20">
             <h2 className="text-3xl font-bold text-gray-900 text-center mb-12">Secteurs en tendance</h2>
             <div className="grid grid-cols-2 md:grid-cols-5 gap-6">
-              <div
-                className="bg-gradient-to-br from-blue-400 to-blue-600 rounded-2xl p-6 text-center text-white shadow-card hover:shadow-lg transition cursor-pointer"
-                onClick={() => handleSectorClick("FinTech")}
-              >
-                <div className="text-4xl mb-3">💳</div>
-                <div className="font-bold text-lg">FinTech</div>
-                <div className="text-sm opacity-90">Services financiers innovants</div>
-              </div>
-
-              <div
-                className="bg-gradient-to-br from-green-400 to-green-600 rounded-2xl p-6 text-center text-white shadow-card hover:shadow-lg transition cursor-pointer"
-                onClick={() => handleSectorClick("HealthTech")}
-              >
-                <div className="text-4xl mb-3">🏥</div>
-                <div className="font-bold text-lg">HealthTech</div>
-                <div className="text-sm opacity-90">Santé et bien-être</div>
-              </div>
-
-              <div
-                className="bg-gradient-to-br from-purple-400 to-purple-600 rounded-2xl p-6 text-center text-white shadow-card hover:shadow-lg transition cursor-pointer"
-                onClick={() => handleSectorClick("E-commerce")}
-              >
-                <div className="text-4xl mb-3">🛒</div>
-                <div className="font-bold text-lg">E-commerce</div>
-                <div className="text-sm opacity-90">Commerce en ligne</div>
-              </div>
-
-              <div
-                className="bg-gradient-to-br from-yellow-400 to-orange-500 rounded-2xl p-6 text-center text-white shadow-card hover:shadow-lg transition cursor-pointer"
-                onClick={() => handleSectorClick("AgriTech")}
-              >
-                <div className="text-4xl mb-3">🌱</div>
-                <div className="font-bold text-lg">AgriTech</div>
-                <div className="text-sm opacity-90">Agriculture intelligente</div>
-              </div>
-
-              <div
-                className="bg-gradient-to-br from-red-400 to-pink-600 rounded-2xl p-6 text-center text-white shadow-card hover:shadow-lg transition cursor-pointer"
-                onClick={() => handleSectorClick("EdTech")}
-              >
-                <div className="text-4xl mb-3">📚</div>
-                <div className="font-bold text-lg">EdTech</div>
-                <div className="text-sm opacity-90">Éducation numérique</div>
-              </div>
+              {SECTORS.map((s) => (
+                <button
+                  key={s.key}
+                  onClick={() => handleSectorClick(s.key)}
+                  className={`bg-gradient-to-br ${s.gradient} rounded-2xl p-6 text-center text-white shadow-card hover:shadow-lg transition cursor-pointer`}
+                >
+                  <div className="text-4xl mb-3">{s.emoji}</div>
+                  <div className="font-bold text-lg">{s.title}</div>
+                  <div className="text-sm opacity-90">{s.desc}</div>
+                </button>
+              ))}
             </div>
           </div>
 
@@ -214,9 +186,7 @@ export default function Home() {
                     <span className="bg-blue-100 text-blue-800 px-4 py-2 rounded-full text-sm font-semibold">
                       {startupOfMonth.sector}
                     </span>
-                    <span className="bg-gray-100 text-gray-700 px-4 py-2 rounded-full text-sm">
-                      📍 {startupOfMonth.city}
-                    </span>
+                    <span className="bg-gray-100 text-gray-700 px-4 py-2 rounded-full text-sm">📍 {startupOfMonth.city}</span>
                     <span className="bg-red-100 text-red-700 px-4 py-2 rounded-full text-sm">
                       ❤️ {startupOfMonth.likes?.length || 0} likes
                     </span>
@@ -225,7 +195,7 @@ export default function Home() {
                 </div>
                 <div className="flex-shrink-0">
                   <button
-                    onClick={goAllStartups}
+                    onClick={() => go("/startups")}
                     className="bg-blue-hero text-white px-8 py-4 rounded-lg font-semibold hover:bg-blue-600 transition shadow-lg"
                   >
                     Découvrir
@@ -235,22 +205,19 @@ export default function Home() {
             </div>
           )}
 
-          {/* Événements à venir - UTILISE EventCard */}
+          {/* Événements à venir */}
           <div className="mb-20">
             <div className="flex justify-between items-center mb-8">
               <h2 className="text-3xl font-bold text-gray-900">📅 Événements à venir</h2>
-              <button
-                onClick={goAllEvents}
-                className="text-blue-hero hover:text-blue-600 font-semibold"
-              >
+              <button onClick={() => go("/events")} className="text-blue-hero hover:text-blue-600 font-semibold">
                 Voir tous les événements →
               </button>
             </div>
 
             {eventsLoading ? (
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                {[...Array(3)].map((_, i) => (
-                  <div key={i} className="h-64 bg-white/50 rounded-2xl animate-pulse"></div>
+                {Array.from({ length: 3 }).map((_, i) => (
+                  <div key={i} className="h-64 bg-white/50 rounded-2xl animate-pulse" />
                 ))}
               </div>
             ) : (
@@ -266,15 +233,12 @@ export default function Home() {
           <div className="bg-white rounded-3xl shadow-card p-8">
             <div className="flex justify-between items-center mb-8">
               <h2 className="text-3xl font-bold text-gray-900">🚀 Dernières Startups</h2>
-              <button
-                onClick={goAllStartups}
-                className="text-blue-hero hover:text-blue-600 font-semibold"
-              >
+              <button onClick={() => go("/startups")} className="text-blue-hero hover:text-blue-600 font-semibold">
                 Voir toutes les startups →
               </button>
             </div>
 
-            {/* Filtre local */}
+            {/* Filtre */}
             <div className="mb-8">
               <select
                 value={sectorFilter}
@@ -282,19 +246,18 @@ export default function Home() {
                 className="border border-gray-300 rounded-lg px-4 py-3 bg-white text-gray-700 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500"
               >
                 <option value="">Tous les secteurs</option>
-                <option value="Technology">Technology</option>
-                <option value="FinTech">FinTech</option>
-                <option value="E-commerce">E-commerce</option>
-                <option value="HealthTech">HealthTech</option>
-                <option value="AgriTech">AgriTech</option>
-                <option value="EdTech">EdTech</option>
+                {SECTOR_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
               </select>
             </div>
 
             {startupsLoading ? (
               <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-                {[...Array(4)].map((_, i) => (
-                  <div key={i} className="h-48 bg-gray-200 rounded-xl animate-pulse"></div>
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <div key={i} className="h-48 bg-gray-200 rounded-xl animate-pulse" />
                 ))}
               </div>
             ) : (
@@ -329,7 +292,7 @@ export default function Home() {
 
       {/* Modal publier startup */}
       {showStartupModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 px-4">
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-4">
           <div className="bg-white rounded-2xl p-8 max-w-md w-full">
             <h3 className="text-2xl font-bold text-gray-900 mb-6">Publier ma startup</h3>
             <form onSubmit={handleStartupSubmit} className="space-y-4">
@@ -337,36 +300,35 @@ export default function Home() {
                 type="text"
                 placeholder="Nom de la startup"
                 value={newStartup.name}
-                onChange={(e) => setNewStartup({...newStartup, name: e.target.value})}
+                onChange={onField("name")}
                 className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 required
               />
               <textarea
                 placeholder="Description"
                 value={newStartup.description}
-                onChange={(e) => setNewStartup({...newStartup, description: e.target.value})}
+                onChange={onField("description")}
                 className="w-full border border-gray-300 rounded-lg px-4 py-3 h-24 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 required
               />
               <select
                 value={newStartup.sector}
-                onChange={(e) => setNewStartup({...newStartup, sector: e.target.value})}
+                onChange={onField("sector")}
                 className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 required
               >
                 <option value="">Choisir un secteur</option>
-                <option value="Technology">Technology</option>
-                <option value="FinTech">FinTech</option>
-                <option value="E-commerce">E-commerce</option>
-                <option value="HealthTech">HealthTech</option>
-                <option value="AgriTech">AgriTech</option>
-                <option value="EdTech">EdTech</option>
+                {SECTOR_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
               </select>
               <input
                 type="text"
                 placeholder="Ville"
                 value={newStartup.city}
-                onChange={(e) => setNewStartup({...newStartup, city: e.target.value})}
+                onChange={onField("city")}
                 className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 required
               />
@@ -374,11 +336,10 @@ export default function Home() {
                 type="url"
                 placeholder="Site web (optionnel)"
                 value={newStartup.website}
-                onChange={(e) => setNewStartup({...newStartup, website: e.target.value})}
+                onChange={onField("website")}
                 className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
-              
-              {/* Upload Cloudinary */}
+
               <label className="font-medium text-sm">Logo ou image</label>
               <input
                 type="file"
@@ -388,11 +349,7 @@ export default function Home() {
               />
               {uploading && <div className="text-xs text-blue-600">Upload en cours...</div>}
               {newStartup.image && (
-                <img
-                  src={newStartup.image}
-                  alt="aperçu"
-                  className="w-20 h-20 object-cover rounded mt-2"
-                />
+                <img src={newStartup.image} alt="aperçu" className="w-20 h-20 object-cover rounded mt-2" />
               )}
 
               <div className="flex gap-4 pt-4">
@@ -428,10 +385,7 @@ export default function Home() {
               >
                 S'inscrire
               </button>
-              <button
-                onClick={() => navigate("/login")}
-                className="flex-1 border py-2 rounded-lg hover:bg-gray-50"
-              >
+              <button onClick={() => navigate("/login")} className="flex-1 border py-2 rounded-lg hover:bg-gray-50">
                 Se connecter
               </button>
             </div>
